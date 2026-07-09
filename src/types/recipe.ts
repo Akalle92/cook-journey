@@ -1,27 +1,30 @@
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
 export interface Recipe {
   id: string;
   title: string;
   description: string;
   ingredients: string[];
   instructions: string[];
-  prepTime: string | number;
-  cookTime: string | number;
+  /** Preparation time in minutes */
+  prepTime: number;
+  /** Cooking time in minutes */
+  cookTime: number;
   servings: number;
-  difficulty: 'easy' | 'medium' | 'hard';
-  cuisine: string;
-  dietaryRestrictions: string[];
-  calories: number;
-  imageUrl: string;
-  imageUrls: string[];
+  difficulty: Difficulty;
+  cuisine?: string;
+  category?: string;
   tags: string[];
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  category: string;
-  confidence: number;
-  method: string;
-  extractionResults: any;
-  debugInfo: any;
-  data: any;
+  dietaryRestrictions?: string[];
+  calories?: number | null;
+  imageUrl?: string;
+  sourceUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Extraction confidence (0-1) when the recipe was imported from a URL */
+  confidence?: number | null;
+  /** Extraction method used when the recipe was imported */
+  method?: string;
 }
 
 export interface Ingredient {
@@ -31,33 +34,25 @@ export interface Ingredient {
   notes?: string;
 }
 
-export interface RecipeFormData {
-  title: string;
-  description: string;
-  ingredients: Ingredient[];
-  instructions: string[];
-  prepTime: number;
-  cookTime: number;
-  servings: number;
-  difficulty: 'easy' | 'medium' | 'hard';
-  imageUrl?: string;
-  tags: string[];
-  cuisine?: string;
-  dietaryRestrictions?: string[];
-  calories?: number;
-  category?: string;
-}
+export type RecipeSortField =
+  | 'title'
+  | 'prepTime'
+  | 'cookTime'
+  | 'difficulty'
+  | 'createdAt'
+  | 'updatedAt';
 
-export type RecipeSortField = 'title' | 'prepTime' | 'cookTime' | 'difficulty' | 'createdAt' | 'updatedAt';
 export type SortOrder = 'asc' | 'desc';
 
 export interface RecipeSearchParams {
   query?: string;
   cuisine?: string;
+  category?: string;
   dietaryRestrictions?: string[];
-  difficulty?: 'easy' | 'medium' | 'hard';
+  difficulty?: Difficulty;
   maxPrepTime?: number;
   maxCookTime?: number;
+  maxTotalTime?: number;
   tags?: string[];
   page?: number;
   limit?: number;
@@ -82,22 +77,26 @@ export interface RecipeError {
 export interface RecipeFilters {
   cuisines: string[];
   dietaryRestrictions: string[];
-  difficulties: ('easy' | 'medium' | 'hard')[];
+  difficulties: Difficulty[];
   tags: string[];
+}
+
+export interface ExtractionMethod {
+  method: string;
+  success: boolean;
+  confidence?: number;
+  error?: {
+    name: string;
+    message: string;
+    stack?: string;
+  };
+  data?: unknown;
 }
 
 export interface FavoriteRecipe {
   id: string;
   recipeId: string;
   userId: string;
-  createdAt: Date;
+  createdAt: string;
   recipe: Recipe;
 }
-
-export interface FavoriteRecipeResponse {
-  data: FavoriteRecipe[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-} 

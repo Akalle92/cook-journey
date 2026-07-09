@@ -37,11 +37,11 @@ const CookingStatCards: React.FC<CookingStatCardsProps> = ({ stats }) => {
           <GlassCardHeader className="pb-2">
             <div className="flex items-center gap-2">
               <ChefHat className="text-teal h-5 w-5 transition-transform duration-300 group-hover:scale-110" />
-              <GlassCardTitle className="text-sm font-mono uppercase">Recipes Cooked</GlassCardTitle>
+              <GlassCardTitle className="text-sm font-mono uppercase">Recipes Saved</GlassCardTitle>
             </div>
           </GlassCardHeader>
           <GlassCardContent>
-            <p className="text-3xl font-bold text-gradient">{stats.totalRecipesCooked}</p>
+            <p className="text-3xl font-bold text-gradient">{stats.totalRecipes}</p>
             <GlassCardDescription>all time</GlassCardDescription>
           </GlassCardContent>
         </div>
@@ -63,7 +63,7 @@ const CookingStatCards: React.FC<CookingStatCardsProps> = ({ stats }) => {
           </GlassCardHeader>
           <GlassCardContent>
             <p className="text-3xl font-bold text-gradient">{stats.recipesThisMonth}</p>
-            <GlassCardDescription>recipes cooked</GlassCardDescription>
+            <GlassCardDescription>recipes added</GlassCardDescription>
           </GlassCardContent>
         </div>
       </GlassCard>
@@ -79,7 +79,7 @@ const CookingStatCards: React.FC<CookingStatCardsProps> = ({ stats }) => {
           <GlassCardHeader className="pb-2">
             <div className="flex items-center gap-2">
               <Clock className="text-purple h-5 w-5 transition-transform duration-300 group-hover:scale-110" />
-              <GlassCardTitle className="text-sm font-mono uppercase">Avg. Cooking Time</GlassCardTitle>
+              <GlassCardTitle className="text-sm font-mono uppercase">Avg. Total Time</GlassCardTitle>
             </div>
           </GlassCardHeader>
           <GlassCardContent>

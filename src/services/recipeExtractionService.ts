@@ -1,213 +1,70 @@
-import { Recipe } from '@/components/RecipeCard';
+import { Recipe } from '@/types/recipe';
+import { supabase } from '@/integrations/supabase/client';
 import { mapToRecipe } from '@/utils/recipeMappers';
-import { formatRecipeTitle, decodeHtmlEntities } from '@/utils/recipeDataUtils';
+import { formatRecipeTitle } from '@/utils/recipeDataUtils';
+import { saveRecipe } from './recipeStore';
 
-// Use window.location origin as fallback if environment variable is not available
-const RECIPE_API_URL = import.meta.env.VITE_RECIPE_API_URL || window.location.origin;
+export interface ExtractionResponse {
+  data: Recipe;
+  method?: string;
+  confidence?: number;
+}
 
-// Function to perform the actual extraction from the URL
-const performExtraction = async (url: string): Promise<Recipe | null> => {
-  try {
-    console.log('Attempting recipe extraction from URL:', url);
-    console.log('Using API endpoint:', `${RECIPE_API_URL}/extract`);
-    
-    const response = await fetch(`${RECIPE_API_URL}/extract`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ url }),
-    });
+interface EdgeFunctionResult {
+  status?: string;
+  message?: string;
+  data?: Record<string, unknown>;
+  method?: string;
+  confidence?: number;
+}
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ message: `HTTP error: ${response.status}` }));
-      console.error('Extraction failed:', errorData);
-      throw new Error(errorData.message || `Extraction failed with status: ${response.status}`);
-    }
+const invokeEdgeFunction = async (
+  functionName: string,
+  body: Record<string, unknown>,
+): Promise<EdgeFunctionResult> => {
+  const { data, error } = await supabase.functions.invoke<EdgeFunctionResult>(functionName, {
+    body,
+  });
 
-    const result = await response.json();
-    console.log('Extraction result:', result);
-
-    if (result && result.data) {
-      // Ensure ingredients are properly parsed before mapping
-      if (result.data.ingredients) {
-        // Handle different ingredient formats
-        if (typeof result.data.ingredients === 'string') {
-          try {
-            // Try parsing as JSON
-            const parsed = JSON.parse(result.data.ingredients);
-            result.data.ingredients = Array.isArray(parsed) ? parsed : [result.data.ingredients];
-          } catch (e) {
-            // If parsing fails, split by common separators
-            result.data.ingredients = result.data.ingredients
-              .split(/\n|•|\*|\d+\.|,/)
-              .filter((item: string) => item.trim().length > 0)
-              .map((item: string) => item.trim());
-          }
-        } else if (!Array.isArray(result.data.ingredients)) {
-          result.data.ingredients = [String(result.data.ingredients)];
-        }
-      }
-
-      // Ensure instructions are properly parsed before mapping
-      if (result.data.instructions) {
-        // Handle different instruction formats
-        if (typeof result.data.instructions === 'string') {
-          try {
-            // Try parsing as JSON
-            const parsed = JSON.parse(result.data.instructions);
-            result.data.instructions = Array.isArray(parsed) ? parsed : [result.data.instructions];
-          } catch (e) {
-            // If parsing fails, split by common separators
-            result.data.instructions = result.data.instructions
-              .split(/\n|(?:\d+\.)|(?:Step \d+:)/)
-              .filter((item: string) => item.trim().length > 0)
-              .map((item: string) => item.trim());
-          }
-        } else if (!Array.isArray(result.data.instructions)) {
-          result.data.instructions = [String(result.data.instructions)];
-        }
-      }
-
-      return mapToRecipe(result.data);
-    } else {
-      console.warn('No data returned from extraction:', result);
-      return null;
-    }
-  } catch (error: any) {
-    console.error('Error during extraction:', error);
-    throw new Error(error.message || 'Extraction failed');
+  if (error) {
+    throw new Error(
+      error.message ||
+        'The recipe service is unreachable. Check your connection and try again.',
+    );
   }
+  if (!data || data.status === 'error') {
+    throw new Error(data?.message || 'The recipe could not be extracted from that URL.');
+  }
+  return data;
 };
 
-// Function to perform recipe enhancement using a free model
-const performEnhancement = async (url: string): Promise<Recipe | null> => {
-  try {
-    console.log('Attempting recipe enhancement with free model for URL:', url);
-    console.log('Using API endpoint:', `${RECIPE_API_URL}/free-model-recipe-generator`);
-    
-    const userId = 'free-model-user'; // Replace with actual user ID if available
-    const response = await fetch(`${RECIPE_API_URL}/free-model-recipe-generator`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ url, userId }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ message: `HTTP error: ${response.status}` }));
-      console.error('Enhancement failed:', errorData);
-      throw new Error(errorData.message || `Enhancement failed with status: ${response.status}`);
-    }
-
-    const result = await response.json();
-    console.log('Enhancement result:', result);
-
-    if (result && result.data) {
-      // Ensure ingredients are properly parsed before mapping
-      if (result.data.ingredients) {
-        // Handle different ingredient formats
-        if (typeof result.data.ingredients === 'string') {
-          try {
-            // Try parsing as JSON
-            const parsed = JSON.parse(result.data.ingredients);
-            result.data.ingredients = Array.isArray(parsed) ? parsed : [result.data.ingredients];
-          } catch (e) {
-            // If parsing fails, split by common separators
-            result.data.ingredients = result.data.ingredients
-              .split(/\n|•|\*|\d+\.|,/)
-              .filter((item: string) => item.trim().length > 0)
-              .map((item: string) => item.trim());
-          }
-        } else if (!Array.isArray(result.data.ingredients)) {
-          result.data.ingredients = [String(result.data.ingredients)];
-        }
-      }
-
-      // Ensure instructions are properly parsed before mapping
-      if (result.data.instructions) {
-        // Handle different instruction formats
-        if (typeof result.data.instructions === 'string') {
-          try {
-            // Try parsing as JSON
-            const parsed = JSON.parse(result.data.instructions);
-            result.data.instructions = Array.isArray(parsed) ? parsed : [result.data.instructions];
-          } catch (e) {
-            // If parsing fails, split by common separators
-            result.data.instructions = result.data.instructions
-              .split(/\n|(?:\d+\.)|(?:Step \d+:)/)
-              .filter((item: string) => item.trim().length > 0)
-              .map((item: string) => item.trim());
-          }
-        } else if (!Array.isArray(result.data.instructions)) {
-          result.data.instructions = [String(result.data.instructions)];
-        }
-      }
-      
-      return mapToRecipe(result.data);
-    } else {
-      console.warn('No data returned from enhancement:', result);
-      return null;
-    }
-  } catch (error: any) {
-    console.error('Error during enhancement:', error);
-    throw new Error(error.message || 'Enhancement failed');
-  }
+const finalizeRecipe = (raw: Record<string, unknown>, sourceUrl: string, method?: string): Recipe => {
+  const recipe = mapToRecipe({ ...raw, sourceUrl: raw.source_url ?? sourceUrl, method });
+  recipe.title = formatRecipeTitle(recipe.title);
+  // Persist locally so the import survives reloads even if the backend write failed.
+  return saveRecipe(recipe);
 };
 
-export const extractRecipeFromUrl = async (url: string) => {
-  try {
-    const extractedRecipe = await performExtraction(url);
-    
-    if (extractedRecipe && extractedRecipe.title) {
-      extractedRecipe.title = formatRecipeTitle(extractedRecipe.title);
-      
-      // Additional cleanup of ingredients and instructions
-      if (extractedRecipe.ingredients && Array.isArray(extractedRecipe.ingredients)) {
-        extractedRecipe.ingredients = extractedRecipe.ingredients.map(ingredient => 
-          typeof ingredient === 'string' ? decodeHtmlEntities(ingredient) : ingredient
-        );
-      }
-      
-      if (extractedRecipe.instructions && Array.isArray(extractedRecipe.instructions)) {
-        extractedRecipe.instructions = extractedRecipe.instructions.map(instruction => 
-          typeof instruction === 'string' ? decodeHtmlEntities(instruction) : instruction
-        );
-      }
-    }
-    
-    return extractedRecipe;
-  } catch (error) {
-    console.error('Error in extractRecipeFromUrl:', error);
-    throw error;
+/** Extract a structured recipe from a web or Instagram URL. */
+export const extractRecipeFromUrl = async (url: string): Promise<ExtractionResponse> => {
+  const result = await invokeEdgeFunction('instagram-recipe-extractor', { url });
+  if (!result.data) {
+    throw new Error('No recipe was found at that URL. Try the AI-enhanced option.');
   }
+  const recipe = finalizeRecipe(result.data, url, result.method);
+  return { data: recipe, method: result.method, confidence: result.confidence };
 };
 
-export const enhanceRecipeWithFreeModel = async (url: string) => {
-  try {
-    const enhancedRecipe = await performEnhancement(url);
-    
-    if (enhancedRecipe && enhancedRecipe.title) {
-      enhancedRecipe.title = formatRecipeTitle(enhancedRecipe.title);
-      
-      // Additional cleanup of ingredients and instructions
-      if (enhancedRecipe.ingredients && Array.isArray(enhancedRecipe.ingredients)) {
-        enhancedRecipe.ingredients = enhancedRecipe.ingredients.map(ingredient => 
-          typeof ingredient === 'string' ? decodeHtmlEntities(ingredient) : ingredient
-        );
-      }
-      
-      if (enhancedRecipe.instructions && Array.isArray(enhancedRecipe.instructions)) {
-        enhancedRecipe.instructions = enhancedRecipe.instructions.map(instruction => 
-          typeof instruction === 'string' ? decodeHtmlEntities(instruction) : instruction
-        );
-      }
-    }
-    
-    return enhancedRecipe;
-  } catch (error) {
-    console.error('Error in enhanceRecipeWithFreeModel:', error);
-    throw error;
+/** Extract with the AI-assisted generator, for pages that defeat the parser. */
+export const enhanceRecipeWithFreeModel = async (url: string): Promise<ExtractionResponse> => {
+  const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+  const result = await invokeEdgeFunction('free-model-recipe-generator', {
+    url,
+    userId: userData?.user?.id ?? 'anonymous',
+  });
+  if (!result.data) {
+    throw new Error('The AI could not build a recipe from that URL.');
   }
+  const recipe = finalizeRecipe(result.data, url, result.method ?? 'ai-enhanced');
+  return { data: recipe, method: result.method ?? 'ai-enhanced', confidence: result.confidence };
 };

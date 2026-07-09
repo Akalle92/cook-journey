@@ -35,7 +35,7 @@ const CookingTimeChart: React.FC<CookingTimeChartProps> = ({ timeData }) => {
   return (
     <GlassCard className={`transition-all duration-700 ${isAnimating ? 'scale-95 opacity-80' : 'scale-100 opacity-100'}`}>
       <GlassCardHeader>
-        <GlassCardTitle className="text-xl font-serif">Cooking Time Trends</GlassCardTitle>
+        <GlassCardTitle className="text-xl font-serif">Recipes Added — Last 6 Months</GlassCardTitle>
       </GlassCardHeader>
       <GlassCardContent>
         <div className="h-[300px]">
@@ -57,7 +57,7 @@ const CookingTimeChart: React.FC<CookingTimeChartProps> = ({ timeData }) => {
               />
               <YAxis 
                 label={{ 
-                  value: 'Minutes', 
+                  value: 'Recipes', 
                   angle: -90, 
                   position: 'insideLeft',
                   style: { fill: '#f2f2f2', fontSize: 12 }
@@ -66,7 +66,7 @@ const CookingTimeChart: React.FC<CookingTimeChartProps> = ({ timeData }) => {
                 axisLine={{ stroke: 'rgba(255,255,255,0.2)' }}
               />
               <Tooltip 
-                formatter={(value) => [`${value} min`, 'Time']}
+                formatter={(value) => [`${value}`, 'Recipes']}
                 contentStyle={{ 
                   backgroundColor: 'rgba(23, 23, 23, 0.8)', 
                   backdropFilter: 'blur(8px)',

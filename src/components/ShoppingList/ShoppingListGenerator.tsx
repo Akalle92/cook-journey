@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { Recipe } from '@/components/RecipeCard';
+import { Recipe } from '@/types/recipe';
 import { Check, ShoppingCart, Printer, Download, Copy, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';

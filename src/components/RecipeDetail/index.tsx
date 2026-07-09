@@ -1,6 +1,5 @@
-
 import React, { useState } from 'react';
-import { Recipe } from '@/components/RecipeCard';
+import { Recipe } from '@/types/recipe';
 import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { deleteRecipe } from '@/services/recipeApiService';
@@ -22,65 +21,44 @@ const RecipeDetail: React.FC<RecipeDetailProps> = ({ recipe, isOpen, onClose }) 
   const [shoppingListOpen, setShoppingListOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+
   if (!recipe) return null;
-  
-  const handleDeleteClick = () => {
-    setDeleteDialogOpen(true);
-  };
 
   const handleDeleteConfirm = async () => {
-    if (!recipe) return;
-    
     setIsDeleting(true);
     try {
       await deleteRecipe(recipe.id);
-      
-      // Close dialogs and refetch recipes
       setDeleteDialogOpen(false);
       onClose();
-      
-      // Invalidate the recipes query to refresh the list
       queryClient.invalidateQueries({ queryKey: ['recipes'] });
-      
+      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
       toast({
-        title: "Recipe Deleted",
-        description: "The recipe has been successfully deleted.",
-        variant: "default",
+        title: 'Recipe deleted',
+        description: `“${recipe.title}” has been removed from your library.`,
       });
-    } catch (error: any) {
+    } catch (error) {
       toast({
-        title: "Deletion Failed",
-        description: error.message || "Failed to delete recipe. Please try again.",
-        variant: "destructive",
+        title: 'Deletion failed',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'destructive',
       });
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const startCookingMode = () => {
-    setCookingModeActive(true);
-    onClose(); // Close the detail dialog
-  };
-
-  const exitCookingMode = () => {
-    setCookingModeActive(false);
-  };
-
-  const openShoppingList = () => {
-    setShoppingListOpen(true);
-  };
-
   return (
     <>
-      <RecipeDetailDialog 
+      <RecipeDetailDialog
         recipe={recipe}
         isOpen={isOpen && !cookingModeActive}
         onClose={onClose}
-        onDeleteClick={handleDeleteClick}
-        onStartCooking={startCookingMode}
-        onGenerateShoppingList={openShoppingList}
+        onDeleteClick={() => setDeleteDialogOpen(true)}
+        onStartCooking={() => {
+          setCookingModeActive(true);
+          onClose();
+        }}
+        onGenerateShoppingList={() => setShoppingListOpen(true)}
       />
 
       <DeleteRecipeDialog
@@ -91,11 +69,11 @@ const RecipeDetail: React.FC<RecipeDetailProps> = ({ recipe, isOpen, onClose }) 
         onConfirm={handleDeleteConfirm}
       />
 
-      {cookingModeActive && recipe && (
-        <CookingModeView 
-          recipe={recipe} 
-          onClose={exitCookingMode}
-          onGenerateShoppingList={openShoppingList}
+      {cookingModeActive && (
+        <CookingModeView
+          recipe={recipe}
+          onClose={() => setCookingModeActive(false)}
+          onGenerateShoppingList={() => setShoppingListOpen(true)}
         />
       )}
 

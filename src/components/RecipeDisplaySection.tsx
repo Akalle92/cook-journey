@@ -3,8 +3,9 @@ import { Recipe, RecipeSortField, SortOrder } from '@/types/recipe';
 import { RecipeCard } from '@/components/RecipeCard';
 import { RecipeCardSkeleton } from '@/components/RecipeCard/RecipeCardSkeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowDownWideNarrow, ArrowUpNarrowWide, CookingPot } from 'lucide-react';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
+import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -24,15 +25,16 @@ interface RecipeDisplaySectionProps {
   sortOrder: SortOrder;
   onSortChange: (field: RecipeSortField, order: SortOrder) => void;
   emptyMessage?: string;
+  title?: string;
+  total?: number;
 }
 
 const sortOptions: { value: RecipeSortField; label: string }[] = [
+  { value: 'createdAt', label: 'Newest' },
   { value: 'title', label: 'Title' },
-  { value: 'prepTime', label: 'Prep Time' },
-  { value: 'cookTime', label: 'Cook Time' },
+  { value: 'prepTime', label: 'Prep time' },
+  { value: 'cookTime', label: 'Cook time' },
   { value: 'difficulty', label: 'Difficulty' },
-  { value: 'createdAt', label: 'Date Added' },
-  { value: 'updatedAt', label: 'Last Updated' },
 ];
 
 const RecipeDisplaySection: React.FC<RecipeDisplaySectionProps> = ({
@@ -45,7 +47,9 @@ const RecipeDisplaySection: React.FC<RecipeDisplaySectionProps> = ({
   sortBy,
   sortOrder,
   onSortChange,
-  emptyMessage = "No recipes found. Try adjusting your search filters."
+  emptyMessage = 'No recipes match your search. Try loosening the filters.',
+  title,
+  total,
 }) => {
   const { lastElementRef } = useInfiniteScroll({
     onLoadMore,
@@ -56,74 +60,87 @@ const RecipeDisplaySection: React.FC<RecipeDisplaySectionProps> = ({
   if (isError) {
     return (
       <Alert variant="destructive">
-        <Loader2 className="h-4 w-4" />
-        <AlertTitle>Error</AlertTitle>
-        <AlertDescription>
-          Failed to load recipes. Please try again later.
-        </AlertDescription>
+        <AlertCircle className="h-4 w-4" />
+        <AlertTitle>Something went wrong</AlertTitle>
+        <AlertDescription>Failed to load recipes. Please try again later.</AlertDescription>
       </Alert>
     );
   }
 
   if (recipes.length === 0 && !isLoading) {
     return (
-      <div className="text-center py-8">
-        <p className="text-muted-foreground">{emptyMessage}</p>
+      <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border py-20 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+          <CookingPot className="h-8 w-8 text-muted-foreground" />
+        </div>
+        <div>
+          <p className="font-display text-xl font-semibold">Nothing on the menu yet</p>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">{emptyMessage}</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end gap-4">
-        <Select
-          value={sortBy}
-          onValueChange={(value: RecipeSortField) => onSortChange(value, sortOrder)}
-        >
-          <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Sort by" />
-          </SelectTrigger>
-          <SelectContent>
-            {sortOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          {title && <h2 className="font-display text-2xl font-bold">{title}</h2>}
+          {typeof total === 'number' && total > 0 && (
+            <span className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              {total} {total === 1 ? 'recipe' : 'recipes'}
+            </span>
+          )}
+        </div>
 
-        <Select
-          value={sortOrder}
-          onValueChange={(value: SortOrder) => onSortChange(sortBy, value)}
-        >
-          <SelectTrigger className="w-[120px]">
-            <SelectValue placeholder="Order" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="asc">Ascending</SelectItem>
-            <SelectItem value="desc">Descending</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <Select
+            value={sortBy}
+            onValueChange={(value: RecipeSortField) => onSortChange(value, sortOrder)}
+          >
+            <SelectTrigger className="h-9 w-[140px] rounded-full bg-card text-sm" aria-label="Sort by">
+              <SelectValue placeholder="Sort by" />
+            </SelectTrigger>
+            <SelectContent>
+              {sortOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 rounded-full bg-card"
+            onClick={() => onSortChange(sortBy, sortOrder === 'asc' ? 'desc' : 'asc')}
+            aria-label={sortOrder === 'asc' ? 'Sorted ascending — switch to descending' : 'Sorted descending — switch to ascending'}
+          >
+            {sortOrder === 'asc' ? (
+              <ArrowUpNarrowWide className="h-4 w-4" />
+            ) : (
+              <ArrowDownWideNarrow className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {recipes.map((recipe, index) => (
           <div
             key={recipe.id}
             ref={index === recipes.length - 1 ? lastElementRef : undefined}
+            className="h-full"
           >
-            <RecipeCard recipe={recipe} onClick={onRecipeClick} />
+            <RecipeCard recipe={recipe} onClick={onRecipeClick} index={index % 9} />
           </div>
         ))}
-        {isLoading && (
-          <>
-            {Array.from({ length: 3 }).map((_, index) => (
-              <RecipeCardSkeleton key={`skeleton-${index}`} />
-            ))}
-          </>
-        )}
+        {isLoading &&
+          Array.from({ length: 3 }).map((_, index) => (
+            <RecipeCardSkeleton key={`skeleton-${index}`} />
+          ))}
       </div>
-    </div>
+    </section>
   );
 };
 

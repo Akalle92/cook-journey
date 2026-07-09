@@ -1,146 +1,109 @@
-
-import { Recipe } from '@/components/RecipeCard';
+import { Difficulty, Recipe } from '@/types/recipe';
 import { extractFirstImageUrl } from './imageUtils';
-import { 
-  extractFirstValue, 
-  determineDifficulty, 
+import {
+  extractFirstValue,
+  determineDifficulty,
   parseTimeValue,
   normalizeIngredient,
   normalizeInstruction,
-  decodeHtmlEntities
+  decodeHtmlEntities,
 } from './recipeDataUtils';
 
-// Convert Supabase recipe data to our Recipe type with enhanced mapping
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const toStringArray = (value: unknown, normalize: (s: string) => string, splitter: RegExp): string[] => {
+  if (Array.isArray(value)) {
+    return value.map((v) => normalize(String(v))).filter(Boolean);
+  }
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        return parsed.map((v) => normalize(String(v))).filter(Boolean);
+      }
+    } catch {
+      // Not JSON — fall through to splitting.
+    }
+    const parts = value.split(splitter).filter((p) => p && p.trim().length > 0);
+    return (parts.length > 0 ? parts : [value]).map(normalize).filter(Boolean);
+  }
+  if (value && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>)
+      .map((v) => normalize(String(v)))
+      .filter(Boolean);
+  }
+  return [];
+};
+
+const toMinutes = (value: unknown): number => {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, Math.round(value));
+  const parsed = parseTimeValue(value as string);
+  const match = String(parsed ?? '').match(/\d+/);
+  return match ? parseInt(match[0], 10) : 0;
+};
+
+const normalizeDifficulty = (value: unknown): Difficulty => {
+  const v = String(value ?? '').toLowerCase();
+  if (v === 'easy' || v === 'medium' || v === 'hard') return v;
+  return 'medium';
+};
+
+/**
+ * Convert a raw recipe record (Supabase row or extraction payload, both of
+ * which vary in shape and casing) into the canonical Recipe type.
+ */
 export const mapToRecipe = (item: any): Recipe => {
-  console.log('Mapping raw recipe data:', JSON.stringify(item));
-  
-  // Process ingredients with improved parsing and normalization
-  let ingredients = [];
-  try {
-    if (Array.isArray(item.ingredients)) {
-      ingredients = item.ingredients
-        .map(normalizeIngredient)
-        .filter(Boolean); 
-    } else if (typeof item.ingredients === 'string') {
-      try {
-        const parsed = JSON.parse(item.ingredients);
-        ingredients = Array.isArray(parsed) 
-          ? parsed.map(normalizeIngredient).filter(Boolean)
-          : [normalizeIngredient(item.ingredients)].filter(Boolean);
-      } catch {
-        // If not valid JSON, try splitting by common separators
-        const splitIngredients = item.ingredients
-          .split(/\n|•|\*|\d+\.|,/)
-          .filter((ing: string) => ing && ing.trim().length > 0);
-          
-        ingredients = splitIngredients.length > 0
-          ? splitIngredients.map(normalizeIngredient).filter(Boolean)
-          : [normalizeIngredient(item.ingredients)].filter(Boolean);
-      }
-    } else if (typeof item.ingredients === 'object' && item.ingredients !== null) {
-      // Try to extract from structured object
-      const keys = Object.keys(item.ingredients);
-      ingredients = keys.length > 0
-        ? keys.map(key => normalizeIngredient(item.ingredients[key])).filter(Boolean)
-        : [];
-    }
-  } catch (error) {
-    console.error('Error processing ingredients:', error);
-    ingredients = [];
-  }
+  const ingredients = toStringArray(item.ingredients, normalizeIngredient, /\n|•|\*|\d+\.|,/);
+  const instructions = toStringArray(item.instructions, normalizeInstruction, /\n|(?:\d+\.)|(?:Step \d+:)/);
 
-  // Log the processed ingredients
-  console.log('Processed ingredients:', ingredients);
-
-  // Process instructions with improved parsing and normalization
-  let instructions = [];
-  try {
-    if (Array.isArray(item.instructions)) {
-      instructions = item.instructions
-        .map(normalizeInstruction)
-        .filter(Boolean);
-    } else if (typeof item.instructions === 'string') {
-      try {
-        const parsed = JSON.parse(item.instructions);
-        instructions = Array.isArray(parsed) 
-          ? parsed.map(normalizeInstruction).filter(Boolean) 
-          : [normalizeInstruction(item.instructions)].filter(Boolean);
-      } catch {
-        // If not valid JSON, try splitting by common separators
-        const splitInstructions = item.instructions
-          .split(/\n|(?:\d+\.)|(?:Step \d+:)/)
-          .filter((instr: string) => instr && instr.trim().length > 0);
-          
-        instructions = splitInstructions.length > 0
-          ? splitInstructions.map(normalizeInstruction).filter(Boolean)
-          : [normalizeInstruction(item.instructions)].filter(Boolean);
-      }
-    } else if (typeof item.instructions === 'object' && item.instructions !== null) {
-      // Try to extract from structured object
-      const keys = Object.keys(item.instructions);
-      instructions = keys.length > 0
-        ? keys.map(key => normalizeInstruction(item.instructions[key])).filter(Boolean)
-        : [];
-    }
-  } catch (error) {
-    console.error('Error processing instructions:', error);
-    instructions = [];
-  }
-
-  // Log the processed instructions
-  console.log('Processed instructions:', instructions);
-
-  // Format the category with proper capitalization and validation
-  let category = extractFirstValue(item.category) || extractFirstValue(item.cuisine) || 'Uncategorized';
+  let category = extractFirstValue(item.category) || extractFirstValue(item.meal_type) || '';
   if (category) {
     category = decodeHtmlEntities(category);
-    category = category.charAt(0).toUpperCase() + category.slice(1).toLowerCase();
+    category = category.charAt(0).toUpperCase() + category.slice(1);
   }
 
-  // Format prep time with improved parsing
-  let prepTime = parseTimeValue(item.prep_time || item.prepTime || item.cookTime || item.cook_time);
-  
-  // Determine difficulty with our enhanced algorithm
-  const difficulty = determineDifficulty(
-    item.prep_time || item.prepTime,
+  const prepTime = toMinutes(item.prep_time ?? item.prepTime);
+  const cookTime = toMinutes(item.cook_time ?? item.cookTime);
+
+  const rawDifficulty = item.difficulty ?? item.difficulty_level;
+  const difficulty = rawDifficulty
+    ? normalizeDifficulty(rawDifficulty)
+    : normalizeDifficulty(
+        determineDifficulty(prepTime, ingredients, instructions, rawDifficulty),
+      );
+
+  let confidence: number | null = null;
+  if (item.confidence != null) {
+    confidence = parseFloat(item.confidence);
+  } else if (Array.isArray(item.extractionResults)) {
+    const successful = item.extractionResults.find((m: any) => m.success && m.confidence);
+    if (successful) confidence = successful.confidence;
+  }
+
+  const now = new Date().toISOString();
+
+  return {
+    id: String(item.id ?? `local-${crypto.randomUUID()}`),
+    title: decodeHtmlEntities(item.title || 'Untitled Recipe'),
+    description: decodeHtmlEntities(item.description || ''),
+    imageUrl: extractFirstImageUrl(item.image_url || item.imageUrl || item.image) || undefined,
+    category: category || undefined,
+    cuisine: extractFirstValue(item.cuisine) || undefined,
+    prepTime,
+    cookTime,
+    servings: Number(item.servings) > 0 ? Number(item.servings) : 4,
+    difficulty,
+    calories: item.calories != null ? Number(item.calories) : null,
+    tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
+    dietaryRestrictions: Array.isArray(item.dietary_restrictions ?? item.dietaryRestrictions)
+      ? (item.dietary_restrictions ?? item.dietaryRestrictions).map(String)
+      : [],
     ingredients,
     instructions,
-    item.difficulty || item.difficulty_level
-  );
-
-  // Extract confidence score if available
-  let confidence = null;
-  if (item.confidence) {
-    confidence = parseFloat(item.confidence);
-  } else if (item.extractionResults && Array.isArray(item.extractionResults)) {
-    const successfulMethod = item.extractionResults.find(method => method.success && method.confidence);
-    if (successfulMethod) {
-      confidence = successfulMethod.confidence;
-    }
-  }
-
-  let title = item.title || 'Untitled Recipe';
-  title = decodeHtmlEntities(title);
-
-  // Construct final recipe object
-  const finalRecipe: Recipe = {
-    id: item.id,
-    title: title,
-    image: extractFirstImageUrl(item.image_url || item.image) || 'https://images.unsplash.com/photo-1476124369491-e7addf5db371?q=80&w=1000&auto=format&fit=crop',
-    category: category,
-    prepTime: prepTime,
-    difficulty: difficulty as 'Easy' | 'Medium' | 'Hard',
-    ingredients: ingredients,
-    instructions: instructions,
-    confidence: confidence,
-    method: item.method || (item.extractionResults && item.extractionResults[0]?.method),
-    extractionResults: item.extractionResults || undefined,
-    debugInfo: item.debugInfo || undefined,
-    data: item.data || undefined
+    sourceUrl: item.source_url || item.sourceUrl || undefined,
+    createdAt: item.created_at || item.createdAt || now,
+    updatedAt: item.updated_at || item.updatedAt || now,
+    confidence,
+    method: item.method || undefined,
   };
-
-  // Log the final recipe object
-  console.log('Final mapped recipe:', finalRecipe);
-  
-  return finalRecipe;
 };

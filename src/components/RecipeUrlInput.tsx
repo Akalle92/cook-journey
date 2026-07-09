@@ -1,12 +1,14 @@
-
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card } from '@/components/ui/card';
-import { Switch } from "@/components/ui/switch";
-import { InfoIcon } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Switch } from '@/components/ui/switch';
+import { Link2, Loader2, Sparkles, ArrowRight } from 'lucide-react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { toast } from '@/hooks/use-toast';
 
 interface RecipeUrlInputProps {
@@ -17,98 +19,79 @@ interface RecipeUrlInputProps {
 const RecipeUrlInput = ({ onSubmit, isLoading }: RecipeUrlInputProps) => {
   const [url, setUrl] = useState('');
   const [useAI, setUseAI] = useState(false);
-  const [errorDetails, setErrorDetails] = useState<string | null>(null);
-  
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorDetails(null);
-    
-    if (url.trim()) {
-      try {
-        // Validate URL format
-        new URL(url); // Will throw if URL is invalid
-        onSubmit(url, useAI);
-      } catch (error) {
-        toast({
-          title: "Invalid URL",
-          description: "Please enter a valid URL including http:// or https://",
-          variant: "destructive"
-        });
-        setErrorDetails("URL format is invalid. Make sure it includes http:// or https://");
-      }
+    const trimmed = url.trim();
+    if (!trimmed) return;
+
+    try {
+      new URL(trimmed);
+    } catch {
+      toast({
+        title: 'Invalid URL',
+        description: 'Please enter a full URL, including https://',
+        variant: 'destructive',
+      });
+      return;
     }
+    onSubmit(trimmed, useAI);
   };
-  
-  const clearForm = () => {
-    setUrl('');
-    setErrorDetails(null);
-  };
-  
+
   return (
-    <Card className="p-6 backdrop-blur-md bg-black/70 border-gray-800">
-      <form onSubmit={handleSubmit}>
-        <div className="space-y-4">
-          <div>
-            <Label htmlFor="recipe-url" className="text-xl font-mono">
-              Add a Recipe
-            </Label>
-            <p className="text-muted-foreground text-sm mb-4">
-              Paste a URL to instantly extract and save a recipe
-            </p>
-          </div>
-          
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <Input
-                id="recipe-url"
-                placeholder="https://example.com/recipe"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                className="bg-gray-900 border-gray-700 h-12"
-              />
-            </div>
-            <Button 
-              type="submit" 
-              className="h-12 px-8" 
-              disabled={isLoading || !url.trim()}
-            >
-              {isLoading ? 'Processing...' : 'Extract Recipe'}
-            </Button>
-          </div>
-          
-          {errorDetails && (
-            <div className="bg-red-900/30 border border-red-800 rounded-md p-4 flex items-start gap-3">
-              <InfoIcon className="h-5 w-5 text-red-400 mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="text-red-300 font-medium text-sm">URL Error</p>
-                <p className="text-red-200/80 text-xs mt-1">{errorDetails}</p>
-              </div>
-            </div>
-          )}
-          
-          <div className="flex flex-col space-y-2 pt-2">
-            <div className="flex items-center space-x-2">
-              <Switch 
-                id="use-ai" 
-                checked={useAI} 
-                onCheckedChange={setUseAI} 
-              />
-              <Label htmlFor="use-ai" className="text-sm">Use AI to enhance recipe extraction</Label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <InfoIcon className="h-4 w-4 text-muted-foreground cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="max-w-xs">AI can enhance recipe details, format instructions, and even generate recipes from content that isn't in a standard recipe format.</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-          </div>
+    <form onSubmit={handleSubmit} className="mx-auto w-full max-w-2xl">
+      <div className="glass flex flex-col gap-2 rounded-2xl p-2 shadow-elevation-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Link2 className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="recipe-url"
+            type="url"
+            inputMode="url"
+            placeholder="Paste any recipe URL — blog, Instagram, anywhere…"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            aria-label="Recipe URL"
+            className="h-12 border-0 bg-transparent pl-11 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+          />
         </div>
-      </form>
-    </Card>
+        <Button
+          type="submit"
+          disabled={isLoading || !url.trim()}
+          className="h-12 rounded-xl bg-primary px-6 font-semibold text-primary-foreground transition-all hover:bg-primary/90 disabled:opacity-40"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Importing…
+            </>
+          ) : (
+            <>
+              Import recipe
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </>
+          )}
+        </Button>
+      </div>
+
+      <div className="mt-3 flex items-center justify-center gap-2">
+        <Switch id="use-ai" checked={useAI} onCheckedChange={setUseAI} aria-label="Use AI-enhanced import" />
+        <Label htmlFor="use-ai" className="flex cursor-pointer items-center gap-1.5 text-sm text-muted-foreground">
+          <Sparkles className="h-3.5 w-3.5 text-purple" />
+          AI-enhanced import
+        </Label>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" className="text-xs text-muted-foreground/70 underline decoration-dotted underline-offset-2">
+              what's this?
+            </button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-xs">
+            AI can reconstruct a structured recipe from pages without standard
+            recipe markup — captions, videos, or free-form posts.
+          </TooltipContent>
+        </Tooltip>
+      </div>
+    </form>
   );
 };
 

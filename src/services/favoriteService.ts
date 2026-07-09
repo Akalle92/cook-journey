@@ -1,115 +1,72 @@
-import { FavoriteRecipe, FavoriteRecipeResponse } from '@/types/recipe';
-import { ApiError } from './recipeApiService';
+import { Recipe } from '@/types/recipe';
+import { getAllRecipes } from './recipeStore';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+/**
+ * Favorites live in localStorage so they work instantly for guests and
+ * signed-in users alike. Keys are scoped per user id so accounts on a shared
+ * device don't see each other's hearts.
+ */
 
-export const fetchFavorites = async (params: { page?: number; limit?: number } = {}): Promise<FavoriteRecipeResponse> => {
-  try {
-    const queryParams = new URLSearchParams();
-    if (params.page) queryParams.append('page', params.page.toString());
-    if (params.limit) queryParams.append('limit', params.limit.toString());
+const baseKey = 'cookjourney.favorites.v1';
+let currentUserId: string | null = null;
 
-    const response = await fetch(`${API_BASE_URL}/favorites?${queryParams.toString()}`);
-    
-    if (!response.ok) {
-      throw new ApiError(
-        'Failed to fetch favorites',
-        'FETCH_ERROR',
-        await response.json()
-      );
-    }
+type Listener = () => void;
+const listeners = new Set<Listener>();
 
-    return await response.json();
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
-    }
-    throw new ApiError(
-      'Failed to fetch favorites',
-      'FETCH_ERROR',
-      error
-    );
+export const subscribeToFavorites = (listener: Listener): (() => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+const notify = () => listeners.forEach((l) => l());
+
+export const setFavoritesUser = (userId: string | null) => {
+  if (currentUserId !== userId) {
+    currentUserId = userId;
+    notify();
   }
 };
 
-export const addFavorite = async (recipeId: string): Promise<FavoriteRecipe> => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/favorites`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ recipeId }),
-    });
-    
-    if (!response.ok) {
-      throw new ApiError(
-        'Failed to add favorite',
-        'CREATE_ERROR',
-        await response.json()
-      );
-    }
+const storageKey = () => (currentUserId ? `${baseKey}.${currentUserId}` : baseKey);
 
-    return await response.json();
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
-    }
-    throw new ApiError(
-      'Failed to add favorite',
-      'CREATE_ERROR',
-      error
-    );
+export const getFavoriteIds = (): string[] => {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(storageKey());
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
   }
 };
 
-export const removeFavorite = async (favoriteId: string): Promise<void> => {
+const writeFavoriteIds = (ids: string[]) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/favorites/${favoriteId}`, {
-      method: 'DELETE',
-    });
-    
-    if (!response.ok) {
-      throw new ApiError(
-        'Failed to remove favorite',
-        'DELETE_ERROR',
-        await response.json()
-      );
-    }
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
-    }
-    throw new ApiError(
-      'Failed to remove favorite',
-      'DELETE_ERROR',
-      error
-    );
+    window.localStorage.setItem(storageKey(), JSON.stringify(ids));
+  } catch {
+    // Storage unavailable — favorites just won't persist this session.
   }
+  notify();
 };
 
-export const isFavorite = async (recipeId: string): Promise<boolean> => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/favorites/check/${recipeId}`);
-    
-    if (!response.ok) {
-      throw new ApiError(
-        'Failed to check favorite status',
-        'FETCH_ERROR',
-        await response.json()
-      );
-    }
+export const isFavorite = (recipeId: string): boolean =>
+  getFavoriteIds().includes(recipeId);
 
-    const data = await response.json();
-    return data.isFavorite;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
-    }
-    throw new ApiError(
-      'Failed to check favorite status',
-      'FETCH_ERROR',
-      error
-    );
+/** Returns the new favorite state for the recipe. */
+export const toggleFavorite = (recipeId: string): boolean => {
+  const ids = getFavoriteIds();
+  if (ids.includes(recipeId)) {
+    writeFavoriteIds(ids.filter((id) => id !== recipeId));
+    return false;
   }
-}; 
+  writeFavoriteIds([recipeId, ...ids]);
+  return true;
+};
+
+export const getFavoriteRecipes = (): Recipe[] => {
+  const ids = getFavoriteIds();
+  const order = new Map(ids.map((id, i) => [id, i]));
+  return getAllRecipes()
+    .filter((r) => order.has(r.id))
+    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+};

@@ -4,14 +4,15 @@ interface UseInfiniteScrollProps {
   onLoadMore: () => void;
   hasMore: boolean;
   isLoading: boolean;
-  threshold?: number;
+  /** Distance in px before the sentinel enters the viewport to trigger a load. */
+  rootMargin?: number;
 }
 
 export function useInfiniteScroll({
   onLoadMore,
   hasMore,
   isLoading,
-  threshold = 100,
+  rootMargin = 200,
 }: UseInfiniteScrollProps) {
   const observer = useRef<IntersectionObserver | null>(null);
   const lastElementRef = useCallback(
@@ -25,13 +26,15 @@ export function useInfiniteScroll({
             onLoadMore();
           }
         },
-        { threshold }
+        { rootMargin: `0px 0px ${rootMargin}px 0px`, threshold: 0 }
       );
 
       if (node) observer.current.observe(node);
     },
-    [isLoading, hasMore, onLoadMore, threshold]
+    [isLoading, hasMore, onLoadMore, rootMargin]
   );
 
+  useEffect(() => () => observer.current?.disconnect(), []);
+
   return { lastElementRef };
-} 
+}

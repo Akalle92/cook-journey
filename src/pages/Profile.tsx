@@ -23,11 +23,11 @@ const Profile = () => {
   }, [user]);
 
   return (
-    <div className="min-h-screen grid-background">
+    <div className="min-h-screen">
       <Header />
-      
-      <main className="container mx-auto px-4 py-6">
-        <h1 className="font-serif text-3xl font-bold mb-8">My Profile</h1>
+
+      <main className="container mx-auto px-4 py-10">
+        <h1 className="font-display text-3xl font-bold mb-8">My Profile</h1>
         
         {!user && (
           <Card>

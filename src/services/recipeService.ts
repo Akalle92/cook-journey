@@ -1,38 +1,19 @@
-import { fetchRecipes, deleteRecipe } from './recipeApiService';
-import { extractRecipeFromUrl, enhanceRecipeWithFreeModel } from './recipeExtractionService';
-import { mapToRecipe } from '@/utils/recipeMappers';
-import { mockRecipes } from '@/data/mockRecipes';
-
-// Re-export all recipe-related functionality
+// Aggregated recipe API surface. Prefer importing from the specific service;
+// this module exists for callers that want a single entry point.
 export {
   fetchRecipes,
+  fetchRecipeById,
+  createRecipe,
   deleteRecipe,
+} from './recipeApiService';
+export {
   extractRecipeFromUrl,
   enhanceRecipeWithFreeModel,
-  mapToRecipe,
-  mockRecipes
-};
-
-// Fetch favorite recipes
-export const fetchFavoriteRecipes = async (): Promise<Recipe[]> => {
-  try {
-    // In a real app, this would fetch from your database
-    // For now, we'll just simulate it with some mock data
-    const { data, error } = await supabase
-      .from('favorites')
-      .select('recipe_id')
-      .eq('user_id', supabase.auth.getUser().then(res => res.data.user?.id))
-
-    if (error) {
-      console.error('Error fetching favorites:', error);
-      throw new Error(error.message);
-    }
-    
-    // For demo purposes, return an empty array or some mock recipes
-    // In a real implementation, you would fetch the full recipe data for each favorite
-    return data?.length ? data.map(fav => fav.recipe_id) : [];
-  } catch (error) {
-    console.error('Error in fetchFavoriteRecipes:', error);
-    return [];
-  }
-}
+} from './recipeExtractionService';
+export {
+  getFavoriteRecipes,
+  getFavoriteIds,
+  isFavorite,
+  toggleFavorite,
+} from './favoriteService';
+export { mapToRecipe } from '@/utils/recipeMappers';

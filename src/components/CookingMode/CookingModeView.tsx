@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Recipe } from '@/components/RecipeCard';
+import { Recipe } from '@/types/recipe';
 import { ChevronLeft, ChevronRight, X, BookOpen, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -22,34 +22,24 @@ const CookingModeView: React.FC<CookingModeViewProps> = ({
   
   const totalSteps = recipe.instructions.length;
   
-  // Keep screen awake during cooking mode
+  // Keep the screen awake while cooking so it doesn't dim mid-recipe.
   useEffect(() => {
-    const wakeLock = async () => {
+    let lock: WakeLockSentinel | null = null;
+
+    const requestWakeLock = async () => {
       if ('wakeLock' in navigator) {
         try {
-          // @ts-ignore - TypeScript doesn't know about wakeLock API yet
-          const wakeLock = await navigator.wakeLock.request('screen');
-          return wakeLock;
+          lock = await navigator.wakeLock.request('screen');
         } catch (err) {
-          console.error(`Error requesting wake lock: ${err}`);
+          console.error('Error requesting wake lock:', err);
         }
       }
-      return null;
     };
-    
-    // Request wake lock
-    let lock: any = null;
-    wakeLock().then((acquiredLock) => {
-      lock = acquiredLock;
-    });
-    
-    // Release wake lock when component unmounts
+
+    requestWakeLock();
+
     return () => {
-      if (lock) {
-        lock.release().then(() => {
-          console.log('Wake lock released');
-        });
-      }
+      lock?.release().catch(() => undefined);
     };
   }, []);
   
@@ -91,7 +81,7 @@ const CookingModeView: React.FC<CookingModeViewProps> = ({
         {/* Recipe image */}
         <div className="relative h-48">
           <RecipeImage
-            src={recipe.image}
+            src={recipe.imageUrl}
             alt={recipe.title}
             className="w-full h-full object-cover"
             priority={true}

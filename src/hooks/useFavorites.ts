@@ -1,93 +1,67 @@
-import { useState, useCallback } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { FavoriteRecipe, Recipe } from '@/types/recipe';
-import { fetchFavorites, addFavorite, removeFavorite, isFavorite } from '@/services/favoriteService';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { Recipe } from '@/types/recipe';
+import {
+  getFavoriteIds,
+  getFavoriteRecipes,
+  isFavorite,
+  setFavoritesUser,
+  subscribeToFavorites,
+  toggleFavorite as toggleFavoriteInStore,
+} from '@/services/favoriteService';
+import { subscribeToStore } from '@/services/recipeStore';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 
+const subscribe = (onChange: () => void) => {
+  const unsubFavorites = subscribeToFavorites(onChange);
+  const unsubRecipes = subscribeToStore(onChange);
+  return () => {
+    unsubFavorites();
+    unsubRecipes();
+  };
+};
+
+let cachedIds: string[] = [];
+let cachedKey = '';
+
+const getIdsSnapshot = (): string[] => {
+  const ids = getFavoriteIds();
+  const key = ids.join('|');
+  if (key !== cachedKey) {
+    cachedKey = key;
+    cachedIds = ids;
+  }
+  return cachedIds;
+};
+
 export const useFavorites = () => {
-  const queryClient = useQueryClient();
+  const { user } = useAuth();
   const { toast } = useToast();
-  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
 
-  const {
-    data: favoritesData,
-    isLoading,
-    isError,
-    error,
-  } = useQuery({
-    queryKey: ['favorites'],
-    queryFn: () => fetchFavorites(),
-  });
+  useEffect(() => {
+    setFavoritesUser(user?.id ?? null);
+  }, [user?.id]);
 
-  const addFavoriteMutation = useMutation({
-    mutationFn: addFavorite,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['favorites'] });
+  const favoriteIds = useSyncExternalStore(subscribe, getIdsSnapshot, getIdsSnapshot);
+
+  const toggleFavorite = useCallback(
+    (recipe: Recipe) => {
+      const nowFavorite = toggleFavoriteInStore(recipe.id);
       toast({
-        title: 'Recipe Added',
-        description: 'Recipe has been added to your favorites.',
+        title: nowFavorite ? 'Saved to favorites' : 'Removed from favorites',
+        description: recipe.title,
       });
+      return nowFavorite;
     },
-    onError: (error: Error) => {
-      toast({
-        title: 'Error',
-        description: error.message,
-        variant: 'destructive',
-      });
-    },
-  });
+    [toast],
+  );
 
-  const removeFavoriteMutation = useMutation({
-    mutationFn: removeFavorite,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['favorites'] });
-      toast({
-        title: 'Recipe Removed',
-        description: 'Recipe has been removed from your favorites.',
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: 'Error',
-        description: error.message,
-        variant: 'destructive',
-      });
-    },
-  });
-
-  const toggleFavorite = useCallback(async (recipe: Recipe) => {
-    try {
-      const isFav = await isFavorite(recipe.id);
-      if (isFav) {
-        const favorite = favoritesData?.data.find(f => f.recipeId === recipe.id);
-        if (favorite) {
-          await removeFavoriteMutation.mutateAsync(favorite.id);
-        }
-      } else {
-        await addFavoriteMutation.mutateAsync(recipe.id);
-      }
-    } catch (error) {
-      console.error('Error toggling favorite:', error);
-    }
-  }, [favoritesData, addFavoriteMutation, removeFavoriteMutation]);
-
-  const checkIsFavorite = useCallback(async (recipeId: string): Promise<boolean> => {
-    try {
-      return await isFavorite(recipeId);
-    } catch (error) {
-      console.error('Error checking favorite status:', error);
-      return false;
-    }
-  }, []);
+  const getFavorites = useCallback((): Recipe[] => getFavoriteRecipes(), []);
 
   return {
-    favorites: favoritesData?.data || [],
-    isLoading,
-    isError,
-    error,
-    selectedRecipe,
-    setSelectedRecipe,
+    favoriteIds,
+    isFavorite: useCallback((recipeId: string) => isFavorite(recipeId), []),
     toggleFavorite,
-    checkIsFavorite,
+    getFavorites,
   };
-}; 
+};

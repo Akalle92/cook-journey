@@ -1,240 +1,158 @@
-import React, { useState, useEffect } from 'react';
-import { Clock, Utensils, ChefHat, Star, Heart, Share2, BookmarkIcon } from 'lucide-react';
+import React, { useState } from 'react';
+import { Clock, Users, ChefHat, Heart, UtensilsCrossed, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { GlassCard, GlassCardContent } from '@/components/ui/glass-card';
-import { useBackground } from '@/components/BackgroundSystem/BackgroundContext';
 import { cn } from '@/lib/utils';
-import RecipeImage from '@/components/RecipeImage';
-import { Button } from '@/components/ui/button';
-import { useToast } from '@/hooks/use-toast';
-import { getCategoriesForRecipe } from '@/services/categoryService';
-import { Category } from '@/components/RecipeCategories/CategorySelector';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Recipe } from '@/types/recipe';
-import { Users } from 'lucide-react';
 import { useFavorites } from '@/hooks/useFavorites';
-
-export interface ExtractionMethod {
-  method: string;
-  success: boolean;
-  confidence?: number;
-  error?: {
-    name: string;
-    message: string;
-    stack?: string;
-  };
-  data?: any;
-}
+import { formatMinutes, difficultyLabel, difficultyColorClass } from '@/utils/format';
 
 interface RecipeCardProps {
   recipe: Recipe;
   onClick: (recipe: Recipe) => void;
+  /** Position in the grid, used to stagger the entrance animation */
+  index?: number;
 }
 
-// Map categories to cuisine types (simplified mapping)
-const categoryToCuisine = {
-  'Italian': 'italian',
-  'Japanese': 'japanese',
-  'Mexican': 'mexican',
-  'Nordic': 'nordic',
-  'Scandinavian': 'nordic',
-  'Thai': 'japanese',  // Simplification - could be more specific
-  'Chinese': 'japanese', // Simplification - could be more specific
-  'Indian': 'mexican',  // Simplification based on vibrant colors
-  'Mediterranean': 'italian',
-  // Default handled in component
-};
+export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, onClick, index = 0 }) => {
+  const { favoriteIds, toggleFavorite } = useFavorites();
+  const [imageFailed, setImageFailed] = useState(false);
+  const [heartAnimating, setHeartAnimating] = useState(false);
 
-// Map categories to material textures
-const categoryToMaterial = {
-  'Italian': 'material-marble',
-  'Mediterranean': 'material-marble',
-  'Japanese': 'material-ceramic',
-  'Thai': 'material-ceramic', 
-  'Chinese': 'material-ceramic',
-  'Mexican': 'material-wood',
-  'Indian': 'material-wood',
-  'Nordic': 'material-wood',
-  'Scandinavian': 'material-wood',
-  // Default handled in component
-};
-
-// Map difficulty to accent positions
-const difficultyToAccent: Record<'easy' | 'medium' | 'hard', "bottom" | "left" | "top" | "right" | "none"> = {
-  'easy': 'bottom',
-  'medium': 'left',
-  'hard': 'top',
-};
-
-export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, onClick }) => {
-  const { setCuisineType } = useBackground();
-  const [isHovered, setIsHovered] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-  const [recipeCategories, setRecipeCategories] = useState<Category[]>([]);
-  const { toast } = useToast();
-  const { toggleFavorite, checkIsFavorite } = useFavorites();
-  
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const categories = await getCategoriesForRecipe(recipe.id);
-        if (categories.length > 0) {
-          setRecipeCategories(categories);
-        }
-      } catch (error) {
-        console.error("Error fetching recipe categories:", error);
-      }
-    };
-    
-    fetchCategories();
-  }, [recipe.id]);
-
-  useEffect(() => {
-    const checkFavoriteStatus = async () => {
-      const isFav = await checkIsFavorite(recipe.id);
-      setIsSaved(isFav);
-    };
-    checkFavoriteStatus();
-  }, [recipe.id, checkIsFavorite]);
-
-  const handleMouseEnter = () => {
-    const cuisineType = (categoryToCuisine[recipe.category as keyof typeof categoryToCuisine] || 'default') as any;
-    setCuisineType(cuisineType);
-    setIsHovered(true);
-  };
-
-  const handleMouseLeave = () => {
-    setIsHovered(false);
-  };
-
-  const handleSave = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    await toggleFavorite(recipe);
-    setIsSaved(!isSaved);
-  };
-  
-  const handleShare = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    toast({
-      title: "Share Recipe",
-      description: "Sharing functionality will be available in the next update!",
-      variant: "default",
-    });
-  };
-
-  const getAccentPosition = (): "bottom" | "left" | "top" | "right" | "none" => {
-    return difficultyToAccent[recipe.difficulty] || 'none';
-  };
-
-  const getMaterialClass = () => {
-    return categoryToMaterial[recipe.category as keyof typeof categoryToMaterial] || 'material-ceramic';
-  };
-
-  const getDifficultyColor = () => {
-    switch (recipe.difficulty) {
-      case 'easy':
-        return 'text-green-500';
-      case 'medium':
-        return 'text-yellow-500';
-      case 'hard':
-        return 'text-red-500';
-      default:
-        return 'text-gray-500';
-    }
-  };
-
-  const getIngredientsCount = () => {
-    return recipe.ingredients.length;
-  };
-
-  const getFormattedPrepTime = () => {
-    const minutes = recipe.prepTime;
-    if (minutes >= 60) {
-      const hours = Math.floor(minutes / 60);
-      const remainingMinutes = minutes % 60;
-      return remainingMinutes > 0 
-        ? `${hours}h ${remainingMinutes}m` 
-        : `${hours}h`;
-    }
-    return `${minutes}m`;
-  };
-
-  const getConfidenceIndicator = () => {
-    if (recipe.confidence) {
-      if (recipe.confidence >= 0.8) return { color: 'bg-green-500/20', label: 'High' };
-      if (recipe.confidence >= 0.5) return { color: 'bg-amber-500/20', label: 'Medium' };
-      return { color: 'bg-red-500/20', label: 'Low' };
-    }
-    return null;
-  };
-  
-  const confidenceInfo = getConfidenceIndicator();
-
+  const isSaved = favoriteIds.includes(recipe.id);
   const totalTime = recipe.prepTime + recipe.cookTime;
 
+  const handleSave = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nowFavorite = toggleFavorite(recipe);
+    if (nowFavorite) {
+      setHeartAnimating(true);
+    }
+  };
+
   return (
-    <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => onClick(recipe)}>
-      <CardHeader>
-        <div className="aspect-video relative mb-4 rounded-lg overflow-hidden">
-          {recipe.imageUrl ? (
-            <img
-              src={recipe.imageUrl}
-              alt={recipe.title}
-              className="object-cover w-full h-full"
-            />
-          ) : (
-            <div className="w-full h-full bg-muted flex items-center justify-center">
-              <Utensils className="h-12 w-12 text-muted-foreground" />
-            </div>
-          )}
+    <article
+      onClick={() => onClick(recipe)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick(recipe);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={`View recipe: ${recipe.title}`}
+      className={cn(
+        'group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-xl',
+        'border border-border bg-card card-lift',
+        'hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'animate-fade-in-up',
+      )}
+      style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
+    >
+      {/* Image */}
+      <div className="relative aspect-[4/3] overflow-hidden bg-muted">
+        {recipe.imageUrl && !imageFailed ? (
+          <img
+            src={recipe.imageUrl}
+            alt={recipe.title}
+            loading="lazy"
+            onError={() => setImageFailed(true)}
+            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-muted to-card">
+            <UtensilsCrossed className="h-12 w-12 text-muted-foreground/50" />
+          </div>
+        )}
+
+        {/* Legibility gradient */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+
+        {/* Category + AI badges */}
+        <div className="absolute left-3 top-3 flex gap-2">
           {recipe.category && (
-            <Badge className="absolute top-2 left-2">
+            <Badge className="border-0 bg-black/55 font-mono text-[11px] uppercase tracking-wider text-offwhite backdrop-blur-sm hover:bg-black/70">
               {recipe.category}
             </Badge>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute top-2 right-2 bg-background/80 hover:bg-background/90"
-            onClick={handleSave}
-          >
-            <Heart className={cn("h-5 w-5", isSaved ? "fill-current text-red-500" : "text-muted-foreground")} />
-          </Button>
-        </div>
-        <CardTitle className="line-clamp-2">{recipe.title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
-          {recipe.description}
-        </p>
-        <div className="flex flex-wrap gap-2 mb-4">
-          {recipe.tags.map((tag) => (
-            <Badge key={tag} variant="secondary">
-              {tag}
+          {recipe.method?.includes('ai') && (
+            <Badge className="border-0 bg-purple/70 text-[11px] text-offwhite backdrop-blur-sm hover:bg-purple/80">
+              <Sparkles className="mr-1 h-3 w-3" /> AI
             </Badge>
-          ))}
+          )}
         </div>
-        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <Clock className="h-4 w-4" />
-            <span>{totalTime} min</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Users className="h-4 w-4" />
-            <span>{recipe.servings} servings</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <ChefHat className={`h-4 w-4 ${getDifficultyColor()}`} />
-            <span className={`capitalize ${getDifficultyColor()}`}>{recipe.difficulty}</span>
-          </div>
+
+        {/* Favorite */}
+        <button
+          type="button"
+          onClick={handleSave}
+          aria-label={isSaved ? 'Remove from favorites' : 'Save to favorites'}
+          aria-pressed={isSaved}
+          className={cn(
+            'absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full',
+            'bg-black/45 backdrop-blur-sm transition-colors duration-200',
+            'hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+        >
+          <Heart
+            onAnimationEnd={() => setHeartAnimating(false)}
+            className={cn(
+              'h-[18px] w-[18px] transition-colors duration-200',
+              isSaved ? 'fill-coral text-coral' : 'text-offwhite/85',
+              heartAnimating && 'animate-heart-pop',
+            )}
+          />
+        </button>
+
+        {/* Title over the image */}
+        <div className="absolute inset-x-0 bottom-0 p-4">
+          <h3 className="font-display text-xl font-bold leading-snug text-offwhite drop-shadow-md line-clamp-2">
+            {recipe.title}
+          </h3>
         </div>
-      </CardContent>
-      <CardFooter>
-        <Button variant="outline" className="w-full">
-          View Recipe
-        </Button>
-      </CardFooter>
-    </Card>
+      </div>
+
+      {/* Body */}
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        {recipe.description && (
+          <p className="text-sm leading-relaxed text-muted-foreground line-clamp-2">
+            {recipe.description}
+          </p>
+        )}
+
+        {recipe.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {recipe.tags.slice(0, 3).map((tag) => (
+              <Badge
+                key={tag}
+                variant="secondary"
+                className="bg-muted text-[11px] font-normal text-muted-foreground hover:bg-muted"
+              >
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-auto flex items-center gap-4 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5" title="Total time">
+            <Clock className="h-3.5 w-3.5 text-primary" />
+            {formatMinutes(totalTime)}
+          </span>
+          <span className="flex items-center gap-1.5" title="Servings">
+            <Users className="h-3.5 w-3.5 text-teal" />
+            {recipe.servings}
+          </span>
+          <span
+            className={cn('ml-auto flex items-center gap-1.5', difficultyColorClass(recipe.difficulty))}
+            title="Difficulty"
+          >
+            <ChefHat className="h-3.5 w-3.5" />
+            {difficultyLabel(recipe.difficulty)}
+          </span>
+        </div>
+      </div>
+    </article>
   );
 };
 

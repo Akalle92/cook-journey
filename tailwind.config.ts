@@ -66,16 +66,16 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))"
         },
-        // Enhanced color palette for RecipeKeeper
-        charcoal: "#171717",
-        offwhite: "#F2F2F2",
-        teal: "#00F5D4",
-        deepteal: "#023E4A",
-        coral: "#FF6B6B",
-        amber: "#FFC75F",
-        purple: "#9B5DE5",
-        emerald: "#00BD9D",
-        gold: "#F2C94C",
+        // Named palette — warm "midnight kitchen" tones
+        charcoal: "#141110",
+        offwhite: "#F5F0E8",
+        teal: "#3AC4A5",
+        deepteal: "#0E3B36",
+        coral: "#F97362",
+        amber: "#F5B04C",
+        purple: "#B18AF8",
+        emerald: "#3ECF8E",
+        gold: "#E9C46A",
         // 10-step grayscale
         gray: {
           100: "#F2F2F2",
@@ -98,11 +98,15 @@ export default {
         "2xl": "1.5rem",
       },
       fontFamily: {
-        clash: ["'Clash Display'", "sans-serif"],
-        cabinet: ["'Cabinet Grotesk'", "sans-serif"],
-        satoshi: ["'Satoshi'", "sans-serif"],
-        mono: ["'JetBrains Mono'", "monospace"],
-        playfair: ["'Playfair Display'", "serif"],
+        display: ["'Playfair Display'", "Georgia", "serif"],
+        sans: ["'Satoshi'", "ui-sans-serif", "system-ui", "sans-serif"],
+        satoshi: ["'Satoshi'", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["'JetBrains Mono'", "ui-monospace", "monospace"],
+        // Legacy aliases kept so older components render with the new stack
+        clash: ["'Playfair Display'", "Georgia", "serif"],
+        cabinet: ["'Satoshi'", "ui-sans-serif", "system-ui", "sans-serif"],
+        playfair: ["'Playfair Display'", "Georgia", "serif"],
+        serif: ["'Playfair Display'", "Georgia", "serif"],
       },
       fontSize: {
         // Display text sizes
@@ -161,12 +165,26 @@ export default {
           "75%": { transform: "rotate(-1deg)" },
         },
         "fade-in-up": {
-          "0%": { opacity: "0", transform: "translateY(10px)" },
+          "0%": { opacity: "0", transform: "translateY(14px)" },
           "100%": { opacity: "1", transform: "translateY(0)" }
+        },
+        "fade-in": {
+          "0%": { opacity: "0" },
+          "100%": { opacity: "1" }
         },
         "card-expand": {
           "0%": { transform: "scale(1)" },
           "100%": { transform: "scale(1.02)" }
+        },
+        "heart-pop": {
+          "0%": { transform: "scale(1)" },
+          "40%": { transform: "scale(1.35)" },
+          "70%": { transform: "scale(0.9)" },
+          "100%": { transform: "scale(1)" }
+        },
+        "shimmer": {
+          "0%": { backgroundPosition: "-400px 0" },
+          "100%": { backgroundPosition: "400px 0" }
         },
       },
       animation: {
@@ -178,8 +196,11 @@ export default {
         "glitch": "glitch 0.5s ease-in-out",
         "diagonal-slide": "diagonal-slide 0.7s ease-out forwards",
         "tilt-subtle": "tilt-subtle 6s ease-in-out infinite",
-        "fade-in-up": "fade-in-up 0.5s ease-out forwards",
+        "fade-in-up": "fade-in-up 0.5s ease-out both",
+        "fade-in": "fade-in 0.4s ease-out both",
         "card-expand": "card-expand 0.3s ease-out forwards",
+        "heart-pop": "heart-pop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
+        "shimmer": "shimmer 1.6s linear infinite",
       },
       boxShadow: {
         'card': '0 8px 16px rgba(0, 0, 0, 0.1)',

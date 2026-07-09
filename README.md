@@ -1,69 +1,107 @@
-# Welcome to your Lovable project
+# Cook Journey
 
-## Project info
+**Every recipe you love, one journey.** Cook Journey is a personal cookbook web
+app: import recipes from any link, scale them to your table, and cook them
+step by step — building a library that's truly yours.
 
-**URL**: https://lovable.dev/projects/2260b9ea-4282-4adb-84c7-d645057b8371
+![Home](https://img.shields.io/badge/status-market_ready-3AC4A5) ![Stack](https://img.shields.io/badge/stack-Vite_·_React_·_TS_·_Tailwind-F5B04C)
 
-## How can I edit this code?
+---
 
-There are several ways of editing your application.
+## What it does
 
-**Use Lovable**
+- **Import from any URL** — paste a recipe link (blog, Instagram, anywhere) and
+  Cook Journey extracts a structured recipe. An optional AI-enhanced mode
+  reconstructs recipes from pages without standard recipe markup.
+- **A beautiful, browsable library** — search across titles, ingredients,
+  cuisines and tags; filter by cuisine, difficulty and tag; sort by newest,
+  time or difficulty; infinite scroll.
+- **Cook-focused recipe view** — a scalable ingredient list (with fraction
+  support), a step-by-step checklist with progress, a servings scaler, and a
+  distraction-free full-screen **cooking mode** that keeps the screen awake.
+- **Favorites** — heart any recipe; favorites persist per user, instantly.
+- **Shopping list** — turn a recipe's ingredients into a checkable list.
+- **Dashboard** — stats and charts on your library: totals, top categories,
+  and recipes added over time.
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/2260b9ea-4282-4adb-84c7-d645057b8371) and start prompting.
+## Architecture
 
-Changes made via Lovable will be committed automatically to this repo.
+Cook Journey is **local-first with a Supabase backend**. This is the key design
+decision that makes it resilient:
 
-**Use your preferred IDE**
+- The app reads and writes recipes and favorites to `localStorage` so it is
+  fully usable offline, for guests, and on first launch (seeded with a set of
+  curated demo recipes).
+- When the Supabase backend is configured and reachable, recipe queries and
+  writes go through it; if it is unreachable or empty, the app transparently
+  falls back to the local library. A single health probe per session avoids
+  repeated slow requests to a dead backend.
+- Recipe imports run through Supabase Edge Functions
+  (`instagram-recipe-extractor`, `free-model-recipe-generator`) and are also
+  persisted locally, so an import survives a reload even if the remote write
+  fails.
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+### Data flow
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+```
+UI components
+   └─ hooks (useRecipeSearch, useFavorites, useRecipeExtraction, useDashboardStats)
+        └─ services (recipeApiService, favoriteService, recipeExtractionService)
+             ├─ Supabase (recipes table + edge functions)
+             └─ recipeStore  ← local-first source of truth (localStorage + demo seed)
 ```
 
-**Edit a file directly in GitHub**
+### Key modules
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+| Path | Responsibility |
+| --- | --- |
+| `src/types/recipe.ts` | The single canonical `Recipe` type (times in minutes). |
+| `src/services/recipeStore.ts` | Local-first store: query, save, delete, filter, sort. |
+| `src/services/recipeApiService.ts` | Supabase-first fetch with local fallback + health tracking. |
+| `src/services/favoriteService.ts` | Per-user favorites in `localStorage`, with subscriptions. |
+| `src/data/demoRecipes.ts` | Curated starter recipes used to seed the library. |
+| `src/utils/recipeScaler.ts` | Ingredient scaling with fraction/mixed-number support. |
+| `src/utils/recipeMappers.ts` | Normalizes varied raw payloads into `Recipe`. |
 
-**Use GitHub Codespaces**
+## Tech stack
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+- **Vite** + **React 18** + **TypeScript**
+- **Tailwind CSS** + **shadcn/ui** (Radix primitives)
+- **TanStack Query** for server-state and infinite scroll
+- **Supabase** (Postgres + Edge Functions) as the optional backend
+- **Recharts** for the dashboard (lazily loaded)
+- **Jest** + **Testing Library** for unit/component tests
 
-## What technologies are used for this project?
+## Getting started
 
-This project is built with .
+```sh
+npm install
+npm run dev        # start the dev server
+```
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+> The dev server defaults to host `::` (IPv6). On environments without IPv6,
+> run `npx vite --host 127.0.0.1`.
 
-## How can I deploy this project?
+### Scripts
 
-Simply open [Lovable](https://lovable.dev/projects/2260b9ea-4282-4adb-84c7-d645057b8371) and click on Share -> Publish.
+```sh
+npm run dev        # Vite dev server
+npm run build      # production build (route + vendor code-splitting)
+npm run preview    # preview the production build
+npm run lint       # ESLint
+npm test           # Jest test suite
+```
 
-## I want to use a custom domain - is that possible?
+### Configuration
 
-We don't support custom domains (yet). If you want to deploy your project under your own domain then we recommend using Netlify. Visit our docs for more details: [Custom domains](https://docs.lovable.dev/tips-tricks/custom-domain/)
+Supabase credentials live in `src/integrations/supabase/client.ts`. Because the
+app is local-first, it runs with the built-in demo library even without a
+reachable backend — no environment setup is required to try it.
+
+## Design
+
+A warm **"midnight kitchen"** dark theme: saffron and ember-coral accents on a
+deep charcoal canvas, an editorial Playfair Display for headings and Satoshi for
+body text. Design tokens live as CSS variables in `src/index.css` and the
+Tailwind theme in `tailwind.config.ts`. The UI respects
+`prefers-reduced-motion`.

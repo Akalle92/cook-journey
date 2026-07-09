@@ -8,17 +8,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { RecipeSearchParams, RecipeFilters } from '@/types/recipe';
-import { Search, X } from 'lucide-react';
+import { Difficulty, RecipeFilters, RecipeSearchParams } from '@/types/recipe';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
+import { cn } from '@/lib/utils';
+
+const ALL = 'all';
 
 interface RecipeSearchProps {
   onSearch: (params: RecipeSearchParams) => void;
@@ -31,133 +27,144 @@ export const RecipeSearch: React.FC<RecipeSearchProps> = ({
   onSearch,
   filters,
   currentFilters,
-  isLoading = false,
 }) => {
   const [searchQuery, setSearchQuery] = React.useState(currentFilters.query || '');
-  const [selectedCuisine, setSelectedCuisine] = React.useState(currentFilters.cuisine || '');
-  const [selectedDifficulty, setSelectedDifficulty] = React.useState(currentFilters.difficulty || '');
+  const [cuisine, setCuisine] = React.useState(currentFilters.cuisine || ALL);
+  const [difficulty, setDifficulty] = React.useState<string>(currentFilters.difficulty || ALL);
   const [selectedTags, setSelectedTags] = React.useState<string[]>(currentFilters.tags || []);
+  const [showFilters, setShowFilters] = React.useState(false);
 
-  const debouncedSearchQuery = useDebounce(searchQuery, 300);
+  const debouncedQuery = useDebounce(searchQuery, 300);
 
   React.useEffect(() => {
     onSearch({
-      query: debouncedSearchQuery,
-      cuisine: selectedCuisine || undefined,
-      difficulty: selectedDifficulty as 'easy' | 'medium' | 'hard' || undefined,
+      query: debouncedQuery || undefined,
+      cuisine: cuisine !== ALL ? cuisine : undefined,
+      difficulty: difficulty !== ALL ? (difficulty as Difficulty) : undefined,
       tags: selectedTags.length > 0 ? selectedTags : undefined,
     });
-  }, [debouncedSearchQuery, selectedCuisine, selectedDifficulty, selectedTags, onSearch]);
-
-  const handleClearFilters = () => {
-    setSearchQuery('');
-    setSelectedCuisine('');
-    setSelectedDifficulty('');
-    setSelectedTags([]);
-    onSearch({});
-  };
+  }, [debouncedQuery, cuisine, difficulty, selectedTags, onSearch]);
 
   const toggleTag = (tag: string) => {
-    setSelectedTags(prev =>
-      prev.includes(tag)
-        ? prev.filter(t => t !== tag)
-        : [...prev, tag]
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
   };
 
+  const activeFilterCount =
+    (cuisine !== ALL ? 1 : 0) + (difficulty !== ALL ? 1 : 0) + selectedTags.length;
+
+  const clearAll = () => {
+    setSearchQuery('');
+    setCuisine(ALL);
+    setDifficulty(ALL);
+    setSelectedTags([]);
+  };
+
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle>Search Recipes</CardTitle>
-        <CardDescription>
-          Find your perfect recipe using filters and search
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search recipes..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Select value={selectedCuisine} onValueChange={setSelectedCuisine}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select cuisine" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All cuisines</SelectItem>
-                {filters.cuisines.map((cuisine) => (
-                  <SelectItem key={cuisine} value={cuisine}>
-                    {cuisine}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={selectedDifficulty} onValueChange={setSelectedDifficulty}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select difficulty" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All difficulties</SelectItem>
-                {filters.difficulties.map((difficulty) => (
-                  <SelectItem key={difficulty} value={difficulty}>
-                    {difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium">Tags</h4>
-              {selectedTags.length > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelectedTags([])}
-                  className="h-8 px-2"
-                >
-                  <X className="h-4 w-4 mr-1" />
-                  Clear
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {filters.tags.map((tag) => (
-                <Badge
-                  key={tag}
-                  variant={selectedTags.includes(tag) ? 'default' : 'outline'}
-                  className="cursor-pointer"
-                  onClick={() => toggleTag(tag)}
-                >
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-          </div>
-
-          {(searchQuery || selectedCuisine || selectedDifficulty || selectedTags.length > 0) && (
-            <Button
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search recipes, ingredients, cuisines…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-11 rounded-full border-border bg-card pl-10 pr-10 transition-colors focus-visible:border-primary/50"
+            aria-label="Search recipes"
+          />
+          {searchQuery && (
+            <button
               type="button"
-              variant="outline"
-              onClick={handleClearFilters}
-              className="w-full"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
             >
-              Clear all filters
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowFilters((s) => !s)}
+          aria-expanded={showFilters}
+          className={cn(
+            'h-11 gap-2 rounded-full border-border bg-card px-4',
+            (showFilters || activeFilterCount > 0) && 'border-primary/50 text-primary',
+          )}
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          <span className="hidden sm:inline">Filters</span>
+          {activeFilterCount > 0 && (
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary font-mono text-[11px] font-bold text-primary-foreground">
+              {activeFilterCount}
+            </span>
+          )}
+        </Button>
+      </div>
+
+      {showFilters && (
+        <div className="animate-fade-in space-y-4 rounded-xl border border-border bg-card p-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select value={cuisine} onValueChange={setCuisine}>
+              <SelectTrigger aria-label="Cuisine">
+                <SelectValue placeholder="Cuisine" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All cuisines</SelectItem>
+                {filters.cuisines.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={difficulty} onValueChange={setDifficulty}>
+              <SelectTrigger aria-label="Difficulty">
+                <SelectValue placeholder="Difficulty" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Any difficulty</SelectItem>
+                {filters.difficulties.map((d) => (
+                  <SelectItem key={d} value={d}>
+                    {d.charAt(0).toUpperCase() + d.slice(1)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {filters.tags.map((tag) => (
+              <Badge
+                key={tag}
+                variant={selectedTags.includes(tag) ? 'default' : 'outline'}
+                onClick={() => toggleTag(tag)}
+                role="checkbox"
+                aria-checked={selectedTags.includes(tag)}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleTag(tag);
+                  }
+                }}
+                className="cursor-pointer select-none transition-transform hover:scale-105"
+              >
+                {tag}
+              </Badge>
+            ))}
+          </div>
+
+          {(activeFilterCount > 0 || searchQuery) && (
+            <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground">
+              <X className="mr-1 h-4 w-4" /> Clear everything
             </Button>
           )}
         </div>
-      </CardContent>
-    </Card>
+      )}
+    </div>
   );
-}; 
+};
